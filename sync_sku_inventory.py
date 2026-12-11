@@ -1,6 +1,6 @@
 """SKU Integration for Multichannel Sales.
 
-Run a single refresh with --run-once, or use --loop-hourly for a local demo.
+Run a single refresh with --run-once, or use --loop-hourly for repeated checks.
 The default run uses only synthetic data. See README.md for the feed contract.
 """
 
@@ -32,7 +32,7 @@ except ImportError:  # UTF-8 feeds do not require the optional detector.
     chardet = None
 
 
-APP_NAME = "hourly_sku_data_update_demo"
+APP_NAME = Path(__file__).stem
 SCHEMA_VERSION = 2
 CATALOG_COLUMNS = [
     "product_id",
@@ -156,7 +156,7 @@ def configure_logging(settings: Settings) -> logging.Logger:
 
 
 def ensure_demo_inputs(settings: Settings, logger: logging.Logger) -> None:
-    """Create missing synthetic feeds only at the demo's own raw paths."""
+    """Create missing synthetic feeds only at the default offline paths."""
     if not settings.demo_mode:
         return
     settings.raw_dir.mkdir(parents=True, exist_ok=True)
@@ -164,7 +164,7 @@ def ensure_demo_inputs(settings: Settings, logger: logging.Logger) -> None:
         settings.source_a_path == settings.raw_dir / "source_a_inventory.csv"
         and not settings.source_a_path.exists()
     ):
-        logger.info("Creating demo Source A file")
+        logger.info("Creating synthetic Source A file")
         rows = [
             [
                 "12345678",
@@ -234,7 +234,7 @@ def ensure_demo_inputs(settings: Settings, logger: logging.Logger) -> None:
         settings.source_b_path == settings.raw_dir / "source_b_inventory.txt"
         and not settings.source_b_path.exists()
     ):
-        logger.info("Creating demo Source B file")
+        logger.info("Creating synthetic Source B file")
         lines = [
             "AIC000001|8000000000012|012345678|Supplier Beta|Hydrating Gel 50ml|19|9.40|22|12.50|SKU-B-001|Y|",
             "AIC000002|8000000000029|023456789|Supplier Beta|Vitamin C Tablets|10|13.10|10|18.90|SKU-B-002|Y|",
@@ -743,7 +743,7 @@ def run_once(settings: Settings, logger: logging.Logger, force: bool = False) ->
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse command-line options for scheduled or demo execution."""
+    """Parse command-line options for single or recurring execution."""
     parser = argparse.ArgumentParser(description="SKU Integration for Multichannel Sales")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(

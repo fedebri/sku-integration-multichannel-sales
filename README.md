@@ -4,7 +4,7 @@ Imagine a retailer selling through its own store and a marketplace. Two supplier
 
 This project reconciles the feeds into one row per product. In this example, **19 units** is the shared stock reference. Listing 19 independently on each channel could promise 38 units against the same stock. The team can use the export to check listings, investigate missing records and decide how to allocate those 19 units.
 
-[Explore the worked example](merge_sku_updated.ipynb) · [Read the implementation](hourly_sku_data_update_demo.py) · [Run the demo](#run-the-demo) · [Technical reference](#technical-reference)
+[Explore the worked example](sku_reconciliation_walkthrough.ipynb) · [Read the implementation](sync_sku_inventory.py) · [Run the integration](#run-the-integration) · [Technical reference](#technical-reference)
 
 ## Decisions the export supports
 
@@ -35,19 +35,19 @@ flowchart LR
     R --> O["One CSV row per product"]
 ```
 
-The [Python job](hourly_sku_data_update_demo.py) and the [notebook](merge_sku_updated.ipynb) normalize product IDs to nine digits, then call `build_integrated_dataset(source_a, source_b, catalog)`. This function keeps every product, even those present in only one source. It checks the output against the union of the input IDs before export.
+The [inventory sync script](sync_sku_inventory.py) and the [reconciliation walkthrough](sku_reconciliation_walkthrough.ipynb) normalize product IDs to nine digits, then call `build_integrated_dataset(source_a, source_b, catalog)`. This function keeps every product, even those present in only one source. It checks the output against the union of the input IDs before export.
 
 The job reads a JSON catalog and the notebook adapts a zipped XML export. Both produce the same 28-column table, ordered by product ID.
 
 The **review priority** names the first supplier or mapping issue to investigate. The notebook also compares listed quantities with confirmed stock. That separate check can find a listing discrepancy even when the supplier rules return `no_action`.
 
-## Run the demo
+## Run the integration
 
 From the repository root in a Python 3.11 environment, install the versions used for the example and run a single refresh.
 
 ```bash
 python -m pip install numpy==1.26.4 pandas==2.2.2 chardet==4.0.0
-python hourly_sku_data_update_demo.py --run-once
+python sync_sku_inventory.py --run-once
 ```
 
 The default job runs offline. It writes four rows to `sku_sync_demo/output/sku_inventory_latest.csv`. Run the same command again to see the job reuse an unchanged export.
@@ -56,7 +56,7 @@ For the seven-product walkthrough, open the notebook and run its cells in order.
 
 ```bash
 python -m pip install jupyter
-jupyter lab merge_sku_updated.ipynb
+jupyter lab sku_reconciliation_walkthrough.ipynb
 ```
 
 The notebook uses temporary synthetic inputs and saves the result to `output/portfolio_merged_sku_inventory.csv`. Its example includes products reported by only one supplier.
@@ -69,7 +69,7 @@ The notebook uses temporary synthetic inputs and saves the result to `output/por
 
 Each source needs one row per normalized `product_id`. Supplier feeds are headerless. Column positions below start at 1. Unused positions still need delimiters.
 
-| Input | Reader | Fields in the demo layout |
+| Input | Reader | Fields in the sample layout |
 | --- | --- | --- |
 | Supplier A | `read_source_a` | 16 fields separated by semicolons. Product ID 1, description 2, supplier 3, list price 4, EAN 5, unit price 6, quantity 9, VAT rate 15, SKU 16. |
 | Supplier B | `read_source_b` | 12 pipe-separated fields. AIC 1, EAN 2, product ID 3, supplier 4, description 5, quantity 6, unit price 7, VAT rate 8, list price 9, SKU 10, feed flag 11, trailing empty field 12. |
@@ -102,7 +102,7 @@ The `ean` value may be blank or null.
 
 - The readers trim whitespace, accept one to nine digits with an optional trailing `.0`, and pad IDs on the left. Invalid and duplicate keys stop the run.
 - Prices accept decimal points or commas. Quantities must be whole units. Negative, non-finite and malformed commercial values stop the run.
-- The demo uses comparable prices, pack sizes and stock snapshots. Currency conversion, unit conversion and freshness checks would require source-specific rules.
+- The example uses comparable prices, pack sizes and stock snapshots. Currency conversion, unit conversion and freshness checks would require source-specific rules.
 - With `chardet` installed, the job samples the first 100,000 bytes for encoding detection. The fallback is UTF-8.
 
 ### Decision rules
@@ -122,7 +122,7 @@ The `ean` value may be blank or null.
 
 ### CSV schema
 
-The [Python job](hourly_sku_data_update_demo.py) defines the column order in `EXPORT_COLUMNS`. Schema version 2 includes the original observations alongside the selected values. Preserve blank quantities, prices and valuations when importing the CSV.
+The [Python job](sync_sku_inventory.py) defines the column order in `EXPORT_COLUMNS`. Schema version 2 includes the original observations alongside the selected values. Preserve blank quantities, prices and valuations when importing the CSV.
 
 | Fields | Interpretation |
 | --- | --- |
@@ -137,20 +137,20 @@ The [Python job](hourly_sku_data_update_demo.py) defines the column order in `EX
 
 ### Scheduling and configuration
 
-Schedule the [one-shot command](#run-the-demo) hourly with the repository root as the working directory. Avoid overlapping jobs. To force a refresh or run a local loop, use one of the following commands.
+Schedule the [one-shot command](#run-the-integration) hourly with the repository root as the working directory. Avoid overlapping jobs. To force a refresh or run a local loop, use one of the following commands.
 
 ```bash
-python hourly_sku_data_update_demo.py --run-once --force
-python hourly_sku_data_update_demo.py --loop-hourly --interval-seconds 3600
+python sync_sku_inventory.py --run-once --force
+python sync_sku_inventory.py --loop-hourly --interval-seconds 3600
 ```
 
 | Variable | Default and behavior |
 | --- | --- |
-| `SKU_DEMO_MODE` | `1` uses the embedded catalog and creates missing demo files at the default feed paths. `0` requires existing supplier files and a catalog endpoint. |
-| `SKU_SYNC_BASE_DIR` | `sku_sync_demo` in demo mode, `sku_sync` otherwise. Keep the two environments separate. |
+| `SKU_DEMO_MODE` | `1` uses the embedded catalog and creates missing synthetic files at the default feed paths. `0` requires existing supplier files and a catalog endpoint. |
+| `SKU_SYNC_BASE_DIR` | `sku_sync_demo` in offline mode, `sku_sync` otherwise. Keep the two environments separate. |
 | `SKU_SYNC_RAW_DIR`, `SKU_SYNC_OUTPUT_DIR`, `SKU_SYNC_STATE_DIR`, `SKU_SYNC_LOG_DIR` | Default to `raw`, `output`, `state` and `logs` under the base directory. |
 | `SKU_SOURCE_A_PATH`, `SKU_SOURCE_B_PATH` | Default to `raw/source_a_inventory.csv` and `raw/source_b_inventory.txt`. Explicit file paths take precedence. |
-| `SKU_CATALOG_API_URL`, `SKU_CATALOG_API_TOKEN` | Catalog GET endpoint and optional bearer token. A token requires HTTPS. Demo mode makes no network requests. |
+| `SKU_CATALOG_API_URL`, `SKU_CATALOG_API_TOKEN` | Catalog GET endpoint and optional bearer token. A token requires HTTPS. Offline mode makes no network requests. |
 | `SKU_API_TIMEOUT_SECONDS`, `SKU_API_RETRIES` | 30 seconds per request and 3 total attempts, including the first request. The job retries connection failures, timeouts and HTTP 408, 429, 500, 502, 503 or 504. |
 
 Set deployment values in the scheduler environment. Keep private feeds, responses, logs, state and exports outside version control. The API example assumes one complete response. A paginated catalog needs an adapter that collects every page before reconciliation.
@@ -161,7 +161,7 @@ The paths below are relative to `SKU_SYNC_BASE_DIR`.
 
 - `output/sku_inventory_latest.csv` holds the latest review table. The default script fixture has three rows per source, three paired products and four output rows.
 - `state/last_successful_run.json` records `schema_version`, `entry_point`, `versions`, `last_snapshot`, `row_counts`, `output_sha256` and the success time. Check the supplier union, paired count and output count together. The notebook's separate fixture yields six supplier products, four pairs and seven output rows.
-- `logs/hourly_sku_data_update_demo.log` records the job outcome. In API mode, `raw/catalog_api_last_response.json` stores the seven required product fields from the last validated refresh.
+- `logs/sync_sku_inventory.log` records the job outcome. In API mode, `raw/catalog_api_last_response.json` stores the seven required product fields from the last validated refresh.
 - The job checks both local files and reads the catalog on each run. It skips rebuilding when the input fingerprints, schema version and output checksum still match. Use `--force` to rebuild from the configured inputs.
 - Failed validation leaves the previous CSV and success record in place. The CSV and state file are each written through a temporary file and replaced separately. A failed one-shot run exits with a nonzero status. Check the last success time before using a cached export.
 
