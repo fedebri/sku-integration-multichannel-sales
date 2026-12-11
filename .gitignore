@@ -1,18 +1,48 @@
-# Portable defaults for local/generated data.
-# Reviewed project exceptions below take precedence.
+# Local tests and their configuration
+/archive/
+
+# Local and generated data
+data/
+reports/
 *.csv
 *.parquet
 *.arrow
 *.jsonl
 
-/private/
+private/
+local/
 *secret*
 *credentials*
 *blueprint_raw*
-survey_automated_response/make_survey.blueprint.json
+*.blueprint.json
+
+# Local feed copies, catalog snapshots, exports, run metadata and logs
+sku_sync_demo/
+sku_sync/
+portfolio_data/
+raw/
+output/
+outputs/
+artifacts/
+scratch/
+tmp/
+state/
+logs/
+*.log
+source_b_inventory.txt
+catalog_api_last_response.json
+last_successful_run.json
+
+# Local Python and notebook state
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 
 # Shared credential and OS safety baseline; keep independent of global Git config.
-# Existing reviewed template exceptions follow this block.
 .env
 .env.*
 *.env
@@ -28,6 +58,13 @@ id_dsa
 id_ecdsa
 id_ed25519
 
-# macOS metadata
+# macOS and editor metadata
 .DS_Store
 .AppleDouble
+.vscode/
+.idea/
+
+# Local credential stores
+.git-credentials
+.netrc
+**/.aws/credentials
